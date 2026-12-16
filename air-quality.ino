@@ -52,11 +52,22 @@
 #define TFT_RST 4
 #endif
 
+// RGB565 approximations of the EPA AQI colours for the two highest categories
+#define AQI_COLOR_PURPLE 0x89F2  // Very Unhealthy, EPA RGB(143,63,151)
+#define AQI_COLOR_MAROON 0x7804  // Hazardous, EPA RGB(126,0,35)
+
 DFRobot_ST7789_240x240_HW_SPI screen(/*dc=*/TFT_DC,/*cs=*/TFT_CS,/*rst=*/TFT_RST);
 DHTesp dht;
 // SEN0177 TX -> Arduino D7 (SoftwareSerial RX)
 // SEN0177 RX -> Arduino D8 (SoftwareSerial TX)
 SoftwareSerial PMSerial(7, 8); // RX, TX
+
+// SEN0177 data fields. 1 = "atmospheric environment" concentrations
+// (frame bytes 9-14), recommended for ambient air. 0 = "CF=1 standard
+// particle" concentrations (frame bytes 3-8).
+#ifndef PM_USE_ATMOSPHERIC
+#define PM_USE_ATMOSPHERIC 1
+#endif
 
 double PM1Value = 0;          //define PM1.0 value of the air detector module
 double PM2_5Value = 0;         //define PM2.5 value of the air detector module
@@ -66,8 +77,9 @@ double oldPM2_5Value = 9;         //define old PM2.5 value of the air detector m
 double oldPM10Value = 9;         //define old PM10 value of the air detector module
 
 String AQI = "0";
-double oldHumidity = 0;
-double oldTemperature = 0;
+uint16_t AQI_COLOR = AQI_COLOR_MAROON; // colour of the current AQI category
+double oldHumidity = -1;
+double oldTemperature = -100;
 
 void setup()
 { 
@@ -114,11 +126,11 @@ void loadStaticDesign(){
   printText(150, 105, COLOR_RGB565_WHITE, 1, "Air Quality");
   printText(150, 115, COLOR_RGB565_WHITE, 1, "Index");
   //printText(170, 130, COLOR_RGB565_RED, 6, "0");
-  printText(130, 180, COLOR_RGB565_RED, 2, "Hazardous");
-  printText(130, 200, COLOR_RGB565_RED, 1, "AQI: 301-500");
-  printText(130, 210, COLOR_RGB565_RED, 1, "Extremely poor");
+  printText(130, 180, AQI_COLOR_MAROON, 2, "Hazardous");
+  printText(130, 200, AQI_COLOR_MAROON, 1, "AQI: 301-500");
+  printText(130, 210, AQI_COLOR_MAROON, 1, "Extremely poor");
   //Version
-  printText(0, 230, COLOR_RGB565_WHITE, 1, "V.1.01a (C) Photometer PRO 2016-22");
+  printText(0, 230, COLOR_RGB565_WHITE, 1, "V.1.1.0 (C) Photometer PRO 2016-26");
 }
 
 void printText(byte  cursorX, byte  cursorY, int color, byte  textSize, String text){
@@ -169,7 +181,6 @@ void refreshData(){
     oldPM2_5Value = PM2_5Value;
     printText(100, 30, COLOR_RGB565_WHITE, 5, strval);
   }
-  Serial.println("PM2.5: " + strval);
   //Other
   //PM1
   if (oldPM1Value != PM1Value){
@@ -178,7 +189,6 @@ void refreshData(){
     oldPM1Value = PM1Value;
     printText(60, 105, COLOR_RGB565_WHITE, 2, strval);
   }
-  Serial.println("PM1.0: " + strval);
   //PM10
   if (oldPM10Value != PM10Value){
     screen.fillRect(60,130,55,20, COLOR_RGB565_BLACK);
@@ -186,29 +196,30 @@ void refreshData(){
     oldPM10Value = PM10Value;
     printText(60, 130, COLOR_RGB565_WHITE, 2, strval);
   }
-  Serial.println("PM10: " + strval);
   //Temperature and humidity
+  // A failed DHT22 read returns NaN; it is shown as "--". NAN_MARK is
+  // stored as the previous value so "--" is drawn only once.
+  const double NAN_MARK = -999;
   TempAndHumidity measurement = dht.getTempAndHumidity();
-  if (oldTemperature != measurement.temperature){
+  double temperature = isnan(measurement.temperature) ? NAN_MARK : measurement.temperature;
+  double humidity = isnan(measurement.humidity) ? NAN_MARK : measurement.humidity;
+  if (oldTemperature != temperature){
     screen.fillRect(60,155,58,20, COLOR_RGB565_BLACK);
-    strval = String(measurement.temperature,1);
-    oldTemperature = measurement.temperature;
+    strval = (temperature == NAN_MARK) ? String("--") : String(temperature,1);
+    oldTemperature = temperature;
     printText(60, 155, COLOR_RGB565_WHITE, 2, strval);
   }
-  Serial.println("Temperature: " + strval);
-  if (oldHumidity != measurement.humidity){
+  if (oldHumidity != humidity){
     screen.fillRect(0,200,78,20, COLOR_RGB565_BLACK);
-    strval = String(measurement.humidity,1) + "%";  
-    oldHumidity = measurement.humidity;
+    strval = (humidity == NAN_MARK) ? String("--") : String(humidity,1) + "%";
+    oldHumidity = humidity;
     printText(0, 200, COLOR_RGB565_WHITE, 2, strval);
   }
-  Serial.println("Humidity: " + strval);
   //Air Quality Index
-  // Technical Assistance Document for the Reporting of Daily Air Quality
-  // https://www.airnow.gov/sites/default/files/2020-05/aqi-technical-assistance-document-sept2018.pdf
-  
-  unsigned int AQI_COLOR;
-  if (PM2_5Value <= 12 && PM10Value <= 54) {
+  // Breakpoints: 40 CFR Part 58, Appendix G, Table 2 (PM2.5 values revised
+  // by U.S. EPA, effective 6 May 2024; PM10 unchanged). The displayed
+  // category is the worse of the PM2.5 and PM10 categories.
+  if (PM2_5Value <= 9.0 && PM10Value <= 54) {
     if (AQI != "5") {
       clearAQI();
       AQI = "5";//Serial.println("Air Quality Index (AQI): Good (Up to 50)");
@@ -235,43 +246,54 @@ void refreshData(){
       AQI_COLOR = COLOR_RGB565_ORANGE;
       printText(130, 180, COLOR_RGB565_ORANGE, 2, "Unhealthy");
       printText(130, 200, COLOR_RGB565_ORANGE, 1, "AQI: 101-150");
-      printText(130, 210, COLOR_RGB565_ORANGE, 1, "Moderate");
+      printText(130, 210, COLOR_RGB565_ORANGE, 1, "Sensitive groups");
     }
   }
-  else if (PM2_5Value <= 150.4 && PM10Value <= 354) {
+  else if (PM2_5Value <= 125.4 && PM10Value <= 354) {
     if (AQI != "2") {
       clearAQI();
       AQI = "2";//Serial.println("Air Quality Index (AQI): Unhealthy (151 - 200)");
       //printText(170, 130, COLOR_RGB565_ORANGE, 6, AQI);
-      AQI_COLOR = COLOR_RGB565_ORANGE;    
-      printText(130, 180, COLOR_RGB565_ORANGE, 2, "Unhealthy");
-      printText(130, 200, COLOR_RGB565_ORANGE, 1, "AQI: 151-200");
-      printText(130, 210, COLOR_RGB565_ORANGE, 1, "Poor");
+      AQI_COLOR = COLOR_RGB565_RED;
+      printText(130, 180, COLOR_RGB565_RED, 2, "Unhealthy");
+      printText(130, 200, COLOR_RGB565_RED, 1, "AQI: 151-200");
+      printText(130, 210, COLOR_RGB565_RED, 1, "Poor");
     }
   }
-  else if (PM2_5Value <= 250.4 && PM10Value <= 424) {
+  else if (PM2_5Value <= 225.4 && PM10Value <= 424) {
     if (AQI != "1") {
       clearAQI();
       AQI = "1";// Serial.println("Air Quality Index (AQI): Very Unhealthy (201 - 300)");
       //printText(170, 130, COLOR_RGB565_RED, 6, AQI);
-      AQI_COLOR = COLOR_RGB565_RED;
-      printText(130, 180, COLOR_RGB565_RED, 2, "Danger");
-      printText(130, 200, COLOR_RGB565_RED, 1, "AQI: 201-300");
-      printText(130, 210, COLOR_RGB565_RED, 1, "Very poor");
+      AQI_COLOR = AQI_COLOR_PURPLE;
+      printText(130, 180, AQI_COLOR_PURPLE, 2, "Danger");
+      printText(130, 200, AQI_COLOR_PURPLE, 1, "AQI: 201-300");
+      printText(130, 210, AQI_COLOR_PURPLE, 1, "Very unhealthy");
     }
   }
   else {
     if (AQI != "0") {
       clearAQI();
       AQI = "0"; //Serial.println("Air Quality Index (AQI): Hazardous (301 - 500)");
-      AQI_COLOR = COLOR_RGB565_RED;
-      printText(130, 180, COLOR_RGB565_RED, 2, "Hazardous");
-      printText(130, 200, COLOR_RGB565_RED, 1, "AQI: 301-500");
-      printText(130, 210, COLOR_RGB565_RED, 1, "Extremely poor");
+      AQI_COLOR = AQI_COLOR_MAROON;
+      printText(130, 180, AQI_COLOR_MAROON, 2, "Hazardous");
+      printText(130, 200, AQI_COLOR_MAROON, 1, "AQI: 301-500");
+      printText(130, 210, AQI_COLOR_MAROON, 1, "Extremely poor");
     }
   }
   printText(170, 130, AQI_COLOR, 6, AQI);
-  Serial.println("AQI: " + AQI);
+
+  // Serial output: always the current readings, independent of redraws
+  Serial.print(F("PM2.5: "));       Serial.println(PM2_5Value, 0);
+  Serial.print(F("PM1.0: "));       Serial.println(PM1Value, 0);
+  Serial.print(F("PM10: "));        Serial.println(PM10Value, 0);
+  Serial.print(F("Temperature: "));
+  if (isnan(measurement.temperature)) Serial.println(F("--"));
+  else Serial.println(measurement.temperature, 1);
+  Serial.print(F("Humidity: "));
+  if (isnan(measurement.humidity)) Serial.println(F("--"));
+  else { Serial.print(measurement.humidity, 1); Serial.println('%'); }
+  Serial.print(F("AQI: "));         Serial.println(AQI);
 }
 
 void clearAQI(){
@@ -302,7 +324,8 @@ char checkValue(unsigned char *thebuf, char leng)
 int transmitPM01(unsigned char *thebuf)
 {
   int PM01Val;
-  PM01Val=((thebuf[3]<<8) + thebuf[4]); //count PM1.0 value of the air detector module
+  const byte i = PM_USE_ATMOSPHERIC ? 9 : 3;
+  PM01Val=((thebuf[i]<<8) + thebuf[i+1]); //count PM1.0 value of the air detector module
   return PM01Val;
 }
 
@@ -310,7 +333,8 @@ int transmitPM01(unsigned char *thebuf)
 int transmitPM2_5(unsigned char *thebuf)
 {
   int PM2_5Val;
-  PM2_5Val=((thebuf[5]<<8) + thebuf[6]);//count PM2.5 value of the air detector module
+  const byte i = PM_USE_ATMOSPHERIC ? 11 : 5;
+  PM2_5Val=((thebuf[i]<<8) + thebuf[i+1]);//count PM2.5 value of the air detector module
   return PM2_5Val;
   }
 
@@ -318,6 +342,7 @@ int transmitPM2_5(unsigned char *thebuf)
 int transmitPM10(unsigned char *thebuf)
 {
   int PM10Val;
-  PM10Val=((thebuf[7]<<8) + thebuf[8]); //count PM10 value of the air detector module
+  const byte i = PM_USE_ATMOSPHERIC ? 13 : 7;
+  PM10Val=((thebuf[i]<<8) + thebuf[i+1]); //count PM10 value of the air detector module
   return PM10Val;
 }

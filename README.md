@@ -12,7 +12,9 @@ and is distributed under the MIT License.
 ## Features
 
 - PM1.0, PM2.5 and PM10 readings (µg/m³) from the SEN0177 serial frame, with
-  checksum validation of each 32-byte frame.
+  checksum validation of each 32-byte frame. The atmospheric-environment
+  fields are used by default; set `PM_USE_ATMOSPHERIC` to `0` for the CF=1
+  fields.
 - Temperature (°C) and relative humidity (%) from a DHT22.
 - AQI category (Good, Moderate, Unhealthy for Sensitive Groups, Unhealthy,
   Very Unhealthy, Hazardous) derived from PM2.5 and PM10 breakpoints, shown
@@ -39,8 +41,9 @@ Wiring, power and pin assignments are described in [docs/hardware.md](docs/hardw
   - `DFRobot_GDL` (display driver)
   - `DHT sensor library for ESPx` (provides `DHTesp.h`)
   - `SoftwareSerial` (bundled with the AVR core)
-- `Icon.h` with the 48x48 XBM bitmap `logo48` used on the start screen
-  (see [Known issues](#known-issues)).
+- `Icon.h` (included) with the 48x48 XBM bitmap `logo48` shown on the start
+  screen. The bundled file contains a demo logo and can be replaced by any
+  48x48 XBM bitmap stored in `PROGMEM`.
 
 ## Build and upload
 
@@ -70,41 +73,37 @@ AQI: 4
 ```
 
 The `AQI` field is the internal category index (5 = Good … 0 = Hazardous), not
-the numeric 0–500 index. Values that did not change since the previous cycle are
-currently printed as empty strings; see [Known issues](#known-issues).
+the numeric 0–500 index. A failed DHT22 read is printed as `--`.
 
 ## Air Quality Index
 
-The AQI category follows the U.S. EPA Technical Assistance Document for the
-Reporting of Daily Air Quality (2018). The worse of the PM2.5 and PM10
-categories determines the displayed category. Details, breakpoint tables and
-the 2024 revision of the PM2.5 breakpoints are given in
+The AQI category follows the U.S. EPA breakpoints in 40 CFR Part 58,
+Appendix G, including the PM2.5 revision effective 6 May 2024. The worse of the PM2.5 and PM10
+categories determines the displayed category. Details and breakpoint tables
+are given in
 [docs/aqi.md](docs/aqi.md).
 
 Readings are instantaneous concentrations from a low-cost optical sensor. The
 EPA index is defined for 24-hour averages measured with reference methods, so
 the displayed category is an indicative value only.
 
-## Known issues
+## Known limitations
 
-- `Icon.h` (start-screen logo) is not in the repository, so the sketch does not
-  compile from a clean checkout.
-- `AQI_COLOR` is uninitialised when the category does not change between
-  refresh cycles, so the category digit may be drawn in an undefined colour.
-- Serial output shows an empty value for fields that did not change.
-- The firmware uses the CF=1 ("standard particle") fields of the SEN0177
-  frame (bytes 3–8). For ambient monitoring the "atmospheric environment"
-  fields (bytes 9–14) are usually more appropriate.
-- PM2.5 breakpoints predate the EPA revision effective 6 May 2024.
-- No handling of failed DHT22 reads (NaN values are displayed as `nan`).
+- The AQI is computed from single readings rather than averaged
+  concentrations (tracked in issue #13).
+- The display shows the internal category digit, not the numeric 0–500 index
+  (issue #14).
+- Pin maps for boards other than AVR have not been verified (issue #9).
 
-These items are tracked in [ROADMAP.md](ROADMAP.md).
+Planned work is listed in [ROADMAP.md](ROADMAP.md) and in the
+[issue tracker](https://github.com/PrzemekPardel/air-quality/issues).
 
 ## Project structure
 
 ```
 air-quality/
 ├── air-quality.ino        Firmware (single sketch)
+├── Icon.h                 Start-screen logo (48x48 XBM, demo)
 ├── docs/
 │   ├── hardware.md        Wiring, pin map, power
 │   └── aqi.md             AQI method and breakpoint tables

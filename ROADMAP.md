@@ -1,19 +1,20 @@
 # Roadmap
 
-Items are grouped by priority. Each item should become a GitHub issue before
-work starts, so that discussion and progress are tracked in one place.
+Items are grouped by priority. Each item has a corresponding GitHub issue
+and milestone; discussion and progress are tracked there:
+https://github.com/PrzemekPardel/air-quality/issues
 
-## 1. Fixes (v1.1)
+## 1. Fixes (v1.1) – done
 
-- [ ] Add `Icon.h` to the repository so the sketch compiles from a clean checkout.
-- [ ] Initialise `AQI_COLOR` and keep it in a persistent variable.
-- [ ] Print current values on the serial port regardless of whether the
+- [x] Add `Icon.h` to the repository so the sketch compiles from a clean checkout.
+- [x] Initialise `AQI_COLOR` and keep it in a persistent variable.
+- [x] Print current values on the serial port regardless of whether the
       display field was redrawn.
-- [ ] Handle failed DHT22 reads (`isnan`) and show `--` instead of `nan`.
-- [ ] Read the atmospheric-environment PM fields (bytes 9–14) or make the
+- [x] Handle failed DHT22 reads (`isnan`) and show `--` instead of `nan`.
+- [x] Read the atmospheric-environment PM fields (bytes 9–14) or make the
       choice between CF=1 and ATM configurable.
-- [ ] Update PM2.5 AQI breakpoints to the 2024 EPA table.
-- [ ] Fix label for the 101–150 category ("Unhealthy for Sensitive Groups").
+- [x] Update PM2.5 AQI breakpoints to the 2024 EPA table.
+- [x] Fix label for the 101–150 category ("Unhealthy for Sensitive Groups").
 
 ## 2. Code structure (v1.2)
 
