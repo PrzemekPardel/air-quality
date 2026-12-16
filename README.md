@@ -40,6 +40,7 @@ Wiring, power and pin assignments are described in [docs/hardware.md](docs/hardw
 - Libraries (all available in the Arduino Library Manager):
   - `DFRobot_GDL` (display driver)
   - `DHT sensor library for ESPx` (provides `DHTesp.h`)
+  - `SD` (required by `DFRobot_GDL`)
   - `SoftwareSerial` (bundled with the AVR core)
 - `Icon.h` (included) with the 48x48 XBM bitmap `logo48` shown on the start
   screen. The bundled file contains a demo logo and can be replaced by any
@@ -54,7 +55,7 @@ arduino-cli:
 
 ```bash
 arduino-cli core install arduino:avr
-arduino-cli lib install "DFRobot_GDL" "DHT sensor library for ESPx"
+arduino-cli lib install "DFRobot_GDL" "DHT sensor library for ESPx" "SD"
 arduino-cli compile --fqbn arduino:avr:uno .
 arduino-cli upload  --fqbn arduino:avr:uno -p /dev/ttyACM0 .
 ```

@@ -23,4 +23,5 @@ jobs:
           libraries: |
             - name: DFRobot_GDL
             - name: DHT sensor library for ESPx
+            - name: SD
           enable-deltas-report: false
