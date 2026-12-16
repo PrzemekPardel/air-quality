@@ -1,0 +1,36 @@
+name: Bug report
+description: Report incorrect behaviour of the firmware or hardware setup
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Power on the device
+        2. Wait 60 s
+        3. ...
+  - type: input
+    id: board
+    attributes:
+      label: Board and core version
+      placeholder: Arduino Uno R3, arduino:avr 1.8.6
+    validations:
+      required: true
+  - type: input
+    id: libraries
+    attributes:
+      label: Library versions
+      placeholder: DFRobot_GDL 1.0.1, DHT sensor library for ESPx 1.19
+  - type: textarea
+    id: serial
+    attributes:
+      label: Serial output
+      render: text

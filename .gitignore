@@ -1,0 +1,14 @@
+# Build output
+build/
+*.hex
+*.elf
+*.bin
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# PlatformIO
+.pio/

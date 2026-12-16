@@ -1,5 +1,7 @@
  /*!
- * @file wheater-station.ino
+ * @file air-quality.ino
+ * @brief Particulate matter (PM1.0/PM2.5/PM10), temperature and humidity
+ *        monitor with AQI category shown on a 240x240 ST7789 display.
  * Sensors:
  *  - SEN0177 PM2.5 laser dust sensor
  *   -- Measuring pm diameter: 0.3-1.0, 1.0-2.5, 2.5-10(um)
@@ -52,8 +54,8 @@
 
 DFRobot_ST7789_240x240_HW_SPI screen(/*dc=*/TFT_DC,/*cs=*/TFT_CS,/*rst=*/TFT_RST);
 DHTesp dht;
-// The RX pin on the sensor connects to pin 11 on the Arduino
- //The TX pin on the sensor connects to pin 10 on the Arduino
+// SEN0177 TX -> Arduino D7 (SoftwareSerial RX)
+// SEN0177 RX -> Arduino D8 (SoftwareSerial TX)
 SoftwareSerial PMSerial(7, 8); // RX, TX
 
 double PM1Value = 0;          //define PM1.0 value of the air detector module

@@ -1,0 +1,26 @@
+name: Compile sketch
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fqbn:
+          - arduino:avr:uno
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/compile-sketches@v1
+        with:
+          fqbn: ${{ matrix.fqbn }}
+          sketch-paths: |
+            - ./
+          libraries: |
+            - name: DFRobot_GDL
+            - name: DHT sensor library for ESPx
+          enable-deltas-report: false
